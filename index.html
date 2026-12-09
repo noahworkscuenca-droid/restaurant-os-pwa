@@ -491,7 +491,7 @@ div.grow{cursor:default}
           <div class="field"><label for="f_date">Fecha</label><input id="f_date" type="date"></div>
         </div>
         <div class="grid2">
-          <div class="field"><label for="f_total">Total (₡)</label><input id="f_total" type="number" step="1" min="0" inputmode="numeric" placeholder="0"></div>
+          <div class="field"><label for="f_total">Total (₡)</label><input id="f_total" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0"></div>
           <div class="field"><label>Tipo</label>
             <select id="f_type" hidden aria-hidden="true" tabindex="-1"><option value="CONTADO">Contado</option><option value="CREDITO">Crédito</option></select>
             <div class="seg" id="typeSeg" role="group" aria-label="Tipo"><button type="button" data-v="CONTADO">Contado</button><button type="button" data-v="CREDITO">Crédito</button></div></div>
@@ -1472,7 +1472,7 @@ function aiFill(d){
   if(nm){const k=matchSupplier(nm);if(k)$('f_sup').value=k;else{$('f_sup').value=nm;ocrGuess=nm;}}
   if(d.invoice_number)$('f_num').value=String(d.invoice_number);
   $('f_date').value=(d.invoice_date&&!isNaN(Date.parse(d.invoice_date)))?d.invoice_date:new Date().toISOString().slice(0,10);
-  if(d.total_amount&&+d.total_amount>0)$('f_total').value=Math.round(+d.total_amount);
+  if(parseMoney(d.total_amount)>0)$('f_total').value=moneyToInput(d.total_amount);
   $('f_type').value=d.sale_type==='CREDITO'?'CREDITO':'CONTADO';
   if(d.category){const c=CATS.find(x=>x.toLowerCase()===String(d.category).toLowerCase());if(c)$('f_cat').value=c;}
   syncStatus();
@@ -1488,7 +1488,7 @@ function parseInvoice(text,conf){
     const iso=y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0');
     if(!isNaN(Date.parse(iso)))$('f_date').value=iso;}
   if(!$('f_date').value)$('f_date').value=new Date().toISOString().slice(0,10);
-  const norm=s=>parseFloat(s.replace(/\.(?=\d{3})/g,'').replace(/,(?=\d{3})/g,'').replace(',','.'));
+  const norm=s=>parseMoney(s);
   let total=null;
   const tl=t.match(/total[^\d]{0,12}([\d.,]{3,})/i);
   if(tl)total=norm(tl[1]);
@@ -1496,7 +1496,7 @@ function parseInvoice(text,conf){
     const nums=(t.match(/\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?/g)||[]).map(norm).filter(n=>n>100&&n<1e8);
     if(nums.length)total=Math.max(...nums);
   }
-  if(total&&!isNaN(total))$('f_total').value=Math.round(total);
+  if(total&&!isNaN(total))$('f_total').value=moneyToInput(total);
   const fn=t.match(/(?:factura|fact|fac|no\.?|nro|#)\s*[:#]?\s*([A-Z0-9\-]{3,20})/i);
   if(fn)$('f_num').value=fn[1];
   const known=matchSupplier(t);
@@ -1520,7 +1520,7 @@ function invFromForm(){
   const paid=$('f_status').value==='PAGADA';
   return {supplier_name:$('f_sup').value.trim()||'Sin proveedor',
     invoice_number:$('f_num').value.trim(),invoice_date:$('f_date').value,
-    total_amount:String(Math.round(parseFloat($('f_total').value)||0)),
+    total_amount:String(parseMoney($('f_total').value)),
     sale_type:$('f_type').value,category:($('f_cat').value==='__new__'?'Otros':$('f_cat').value),
     status:$('f_status').value,
     payment_method:paid?($('f_pm').value||null):null,
@@ -1722,7 +1722,28 @@ async function loadLvSales(monthTotal){
 }
 
 /* ---------- Formatos ---------- */
-const crc=n=>'₡'+Number(n||0).toLocaleString('es-CR',{maximumFractionDigits:0});
+/* Montos: aceptan punto o coma como decimal ("92,92", "92.92", "1.234.567,89", "1,234.56") y conservan los céntimos. */
+function parseMoney(v){
+  if(v==null)return 0;
+  if(typeof v==='number')return isFinite(v)&&v>0?Math.round(v*100)/100:0;
+  const s=String(v).replace(/[^\d.,]/g,'');
+  if(!s)return 0;
+  const lc=s.lastIndexOf(','),ld=s.lastIndexOf('.');
+  let dec=-1;
+  if(lc>-1&&ld>-1)dec=Math.max(lc,ld);
+  else if(lc>-1||ld>-1){
+    const sep=lc>-1?',':'.',idx=lc>-1?lc:ld;
+    if(s.split(sep).length-1===1&&s.length-idx-1!==3)dec=idx;
+  }
+  const n=dec<0?Number(s.replace(/[.,]/g,'')):Number(s.slice(0,dec).replace(/[.,]/g,'')+'.'+s.slice(dec+1).replace(/[.,]/g,''));
+  return isFinite(n)&&n>0?Math.round(n*100)/100:0;
+}
+function moneyToInput(n){
+  const v=parseMoney(n);
+  if(!v)return '';
+  return Number.isInteger(v)?String(v):v.toFixed(2).replace('.',',');
+}
+const crc=n=>{const v=Number(n||0),fr=Math.abs(v-Math.round(v))>0.004;return '₡'+v.toLocaleString('es-CR',{minimumFractionDigits:fr?2:0,maximumFractionDigits:fr?2:0});};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap1=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
 const plural=(n,a,b)=>n+' '+(n===1?a:b);
@@ -2055,7 +2076,7 @@ window.editInv=i=>{
   const x=HIST[i];if(!x)return;
   resetScan();editingId=x.id;
   $('f_sup').value=x.supplier_name||'';$('f_num').value=x.invoice_number||'';
-  $('f_date').value=x.invoice_date||'';$('f_total').value=x.total_amount?Math.round(+x.total_amount):'';
+  $('f_date').value=x.invoice_date||'';$('f_total').value=moneyToInput(x.total_amount);
   $('f_type').value=x.sale_type==='CREDITO'?'CREDITO':'CONTADO';
   $('f_cat').value=CATS.includes(x.category)?x.category:CATS[CATS.length-1];
   $('f_status').value=x.status==='PAGADA'?'PAGADA':'PENDIENTE';
