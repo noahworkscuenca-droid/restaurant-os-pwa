@@ -1410,7 +1410,7 @@ $('btnOCR').onclick=async()=>{
 };
 
 /* ---------- Escaneo IA (opcional, via Edge Function) ---------- */
-let AI_LAST_ERR=null,preUp=null;
+let AI_LAST_ERR=null,preUp=null,AI_ITEMS=[]; // AI_ITEMS: productos que la IA leyó de la factura (se guardan en invoice_items)
 function canvasBlob(c){return new Promise(res=>c.toBlob(res,'image/jpeg',.8));}
 async function fileToCanvas(file){
   return new Promise(res=>{
@@ -1434,7 +1434,7 @@ async function uploadCanvas(canvas){
   return {path,url:su.signedUrl};
 }
 async function aiScan(firstCanvas){
-  AI_LAST_ERR=null;preUp=null;
+  AI_LAST_ERR=null;preUp=null;AI_ITEMS=[];
   if(!sb){AI_LAST_ERR='sin conexión';return null;}
   try{
     $('progtxt').textContent='Subiendo foto…';
@@ -1476,7 +1476,8 @@ function aiFill(d){
   $('f_type').value=d.sale_type==='CREDITO'?'CREDITO':'CONTADO';
   if(d.category){const c=CATS.find(x=>x.toLowerCase()===String(d.category).toLowerCase());if(c)$('f_cat').value=c;}
   syncStatus();
-  const b=$('confBadge');b.textContent='IA · revisar';b.className='conf hi';
+  AI_ITEMS=Array.isArray(d.items)?d.items.slice(0,40):[];
+  const b=$('confBadge');b.textContent='IA · revisar'+(AI_ITEMS.length?' · '+AI_ITEMS.length+(AI_ITEMS.length===1?' producto':' productos'):'');b.className='conf hi';
   showReview(scanThumbSrc());
 }
 
@@ -1575,6 +1576,7 @@ $('btnSave').onclick=async()=>{
   r=await rpc('api_save_invoice',{p_code:CODE,p:inv});
   $('btnSave').disabled=false;$('btnSave').textContent='Guardar factura';
   if(r&&r.ok){
+    if(r.id&&AI_ITEMS.length)rpc('api_save_invoice_items',{p_code:CODE,p_invoice:r.id,p_items:AI_ITEMS});
     const fin=inv.supplier_name;
     if(ocrGuess&&normTx(ocrGuess)!==normTx(fin)&&SUPS.some(s=>normTx(s.name)===normTx(fin)))
       rpc('api_add_supplier_alias',{p_code:CODE,p_name:fin,p_alias:ocrGuess});
@@ -1588,7 +1590,7 @@ $('btnSave').onclick=async()=>{
 };
 $('btnCancel').onclick=resetScan;
 function resetScan(){
-  curFile=null;curCanvas=null;$('file').value='';lastConf=0;editingId=null;preUp=null;
+  curFile=null;curCanvas=null;$('file').value='';lastConf=0;editingId=null;preUp=null;AI_ITEMS=[];
   extraFiles=[];addingSecond=false;$('add2Row').style.display='none';
   $('btnAdd2').textContent='+ Agregar 2ª foto (factura larga)';
   $('f_status').value='PENDIENTE';$('f_pm').value='';$('f_txn').value='';syncPmRow();
