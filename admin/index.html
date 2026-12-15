@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Ticksy — Back Office</title>
+<title>Divende — Back Office</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="theme-color" content="#0E1217">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Back office">
 <script src="../config.js"></script>
 <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -154,13 +161,53 @@ label{font-size:12px;font-weight:500;color:var(--muted);display:block;margin-bot
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 16px;border-radius:9px;font-size:13px;display:none;z-index:50;max-width:90vw}
 .toast.err{color:#FFB199;border-color:#5A3226}
 #app{display:none}
+/* apps */
+.apptabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:4px;margin-bottom:18px;overflow-x:auto}
+.apptabs button{flex:1 0 auto;min-height:42px;border:1px solid transparent;background:none;color:var(--muted);border-radius:8px;font:inherit;font-size:14px;font-weight:500;cursor:pointer;padding:0 14px}
+.apptabs button.on{background:var(--panel2);color:var(--ink);border-color:var(--line)}
+.appchips{display:flex;gap:6px;flex-wrap:wrap}
+.achip{font-size:11.5px;padding:3px 8px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--dim);white-space:nowrap}
+.achip.activo{color:var(--good);border-color:var(--good-bd);background:var(--good-bg)}
+.achip.prueba{color:var(--warn);border-color:#5a4520}
+.achip.vencido{color:var(--bad);border-color:#5a2a26}
+.achip.cortesia{color:var(--info);border-color:#2a4466}
+.achip.off{opacity:.5}
+.arow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--line2)}
+.arow:first-child{border-top:0}
+.team{margin-top:16px;border-top:1px dashed #30383F;padding-top:12px}
+.team .h{font-size:12px;color:var(--dim);margin-bottom:6px}
+.warnbox{background:#2b2213;border:1px solid #5a4520;color:var(--warn);border-radius:9px;padding:9px 11px;font-size:12px;margin:6px 0 4px;line-height:1.45}
+.person{border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-top:8px}
+.person.off{opacity:.55}
+.person .pn{font-size:14px;font-weight:600;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.person .pe{font-size:11.5px;color:var(--dim);word-break:break-all;margin-top:2px}
+.person .pu{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.5}
+.tag{font-size:10.5px;padding:1px 6px;border-radius:6px;border:1px solid var(--line);color:var(--muted);font-weight:500}
+.tag.w{color:var(--warn);border-color:#5a4520}
+.tag.b{color:var(--bad);border-color:#5a2a26}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:9px}
+.pgrid label{font-size:10.5px;margin-bottom:3px}
+.pgrid select{padding:8px;font-size:12.5px}
+.pact{display:flex;justify-content:flex-end;margin-top:9px}
+@media (max-width:760px){
+  .wrap{padding:16px 12px 60px}
+  .drawer{order:-1;max-width:none;width:100%;flex-basis:100%}
+  .kpi{flex-basis:108px;padding:13px 14px}
+  .hdr{margin-bottom:14px;padding-bottom:12px}
+  .pgrid select,input,select,textarea{font-size:16px}
+  .pgrid{grid-template-columns:1fr;gap:6px}
+  .pgrid>div{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:8px}
+  .pgrid label{margin:0;font-size:12px}
+  .pgrid select{padding:7px 10px}
+  .ticket .bottom{flex-wrap:wrap;gap:10px}
+}
 </style>
 </head>
 <body>
 
 <div id="loginWrap">
   <div class="card">
-    <div class="brand mono">TICKSY</div>
+    <div class="brand mono">DIVENDE</div>
     <h1>Back office</h1>
     <p>Acceso solo para administración de Divende.</p>
     <div class="field"><label for="lEmail">Correo</label><input id="lEmail" type="email" autocomplete="email"></div>
@@ -174,12 +221,14 @@ label{font-size:12px;font-weight:500;color:var(--muted);display:block;margin-bot
 <div class="wrap">
   <div class="hdr">
     <div>
-      <div class="brand mono">TICKSY</div>
+      <div class="brand mono">DIVENDE</div>
       <h1>Back office</h1>
-      <p>Panel interno, aparte de la app que usan los restaurantes.</p>
+      <p>Planes, equipos y permisos de Ticksy, Despensy y Kontea.</p>
     </div>
     <button class="btn" id="btnLogout">Salir</button>
   </div>
+
+  <div class="apptabs" id="appTabs" role="tablist" aria-label="App"></div>
 
   <div id="noticesBox"></div>
 
@@ -239,6 +288,8 @@ label{font-size:12px;font-weight:500;color:var(--muted);display:block;margin-bot
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
+let APP='todas', APPS={}, TEAM2={};
+try{APP=localStorage.getItem('bo-app')||'todas';}catch(e){}
 let sb=null, ROWS=[], NOTICES=[], UNREAD=0, SETTINGS=null, SHOW_ALL=false, SELECTED=null, TEAM_CACHE={}, POLL=null;
 let APPROVE={rid:null,days:30,custom:'',paid:true,amount:'',note:''};
 
@@ -270,6 +321,12 @@ const ERR={
   whatsapp_invalido:'Número de WhatsApp inválido.',
   tema_invalido:'El tema solo puede tener letras, números, guion y guion bajo (máx. 64).',
   sin_tema:'Primero guardá un tema.',
+  debe_quedar_un_admin:'Tiene que quedar al menos un administrador activo en ese negocio.',
+  no_a_vos_mismo:'No podés desactivar tu propia cuenta.',
+  usuario_no_encontrado:'No encontré a esa persona en el negocio.',
+  nivel_invalido:'Ese nivel no existe para esa app.',
+  estado_invalido:'Estado inválido.',
+  app_invalida:'App inválida.',
   tope_invalido:'Los topes deben ser números: por negocio de 1 a 1000 y global de 1 a 10000.',
   sin_conexion:'Sin conexión.'
 };
@@ -295,12 +352,14 @@ async function loadAll(){
   const [a,b,c]=await Promise.all([
     rpc('api_super_list_restaurants',{}),
     rpc('api_super_list_notices',{p_limit:60}),
-    rpc('api_super_get_settings',{})
+    rpc('api_super_get_settings',{}),
   ]);
-  return {a,b,c};
+  const e=await rpc('api_super_apps_overview',{});
+  return {a,b,c,e};
 }
-function applyData({a,b,c}){
+function applyData({a,b,c,e}){
   ROWS=a.rows||[];
+  if(e&&e.ok){APPS={};(e.rows||[]).forEach(r=>{APPS[r.id]=r;});}
   if(b&&b.ok){NOTICES=b.rows||[];UNREAD=b.unread||0;}
   if(c&&c.ok)SETTINGS=c;
 }
@@ -335,6 +394,7 @@ function fmtDate(d){ return d? new Date(d).toLocaleDateString('es-CR',{day:'nume
 function fmtDateTime(d){ return d? new Date(d).toLocaleString('es-CR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : 'Sin actividad'; }
 function crc(n){return '₡'+Math.round(Number(n)||0).toLocaleString('es-CR');}
 function ago(ts){
+  if(!ts) return '—';
   const m=Math.floor((Date.now()-new Date(ts))/60000);
   if(m<1) return 'ahora';
   if(m<60) return 'hace '+m+' min';
@@ -360,7 +420,7 @@ const PILL_TXT={prueba:'En prueba',activo:'Activo',vencido:'Vencido',cortesia:'C
 /* ---------- avisos ---------- */
 function renderNotices(){
   const box=$('noticesBox');
-  document.title=(UNREAD>0?'('+UNREAD+') ':'')+'Ticksy — Back Office';
+  document.title=(UNREAD>0?'('+UNREAD+') ':'')+'Divende — Back Office';
   if(!NOTICES.length){box.innerHTML='';return;}
   const list=SHOW_ALL?NOTICES:NOTICES.filter(n=>!n.read_at).slice(0,8);
   box.innerHTML=
@@ -399,7 +459,7 @@ async function refreshNow(){
 }
 
 /* ---------- lista ---------- */
-function render(){
+function renderTicksyList(){
   const activos=ROWS.filter(b=>b.plan_status==='activo').length;
   const prueba=ROWS.filter(b=>b.plan_status==='prueba').length;
   const vencidos=ROWS.filter(b=>b.plan_status==='vencido').length;
@@ -454,7 +514,7 @@ function render(){
     };
   });
 
-  if(SELECTED) renderDrawer();
+  if(SELECTED) renderTicksyDrawer();
   else $('drawer').style.display='none';
 }
 
@@ -472,7 +532,7 @@ function approveDays(){
 }
 
 /* ---------- detalle + aprobar plazo ---------- */
-function renderDrawer(){
+function renderTicksyDrawer(){
   const d=$('drawer');
   const row=ROWS.find(b=>b.id===SELECTED);
   if(!row){d.style.display='none';return;}
@@ -521,8 +581,7 @@ function renderDrawer(){
     '<div class="drawer-body">'+
       approveHtml+
       '<div class="hist"><div class="h">Historial de pagos y plazos</div><div id="histBox"><span class="muted">Cargando…</span></div></div>'+
-      '<div style="margin-top:16px"><button class="btn" id="btnShowEmails" style="width:100%">Ver correos ('+row.cuentas+')</button></div>'+
-      '<div id="emailsBox" style="margin-top:8px"></div>'+
+      teamSecHtml()+
       (isCourtesy?'':'<div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">'+
         (row.plan_status==='vencido'?'':'<button class="btn danger" id="btnBlockNow">Bloquear ahora</button>')+
         '<button class="btn" id="btnCourtesy">Pasar a Cortesía (sin vencimiento)</button>'+
@@ -532,7 +591,7 @@ function renderDrawer(){
   $('drawerClose').onclick=()=>{SELECTED=null;render();};
 
   d.querySelectorAll('[data-days]').forEach(b=>{
-    b.onclick=()=>{const v=b.dataset.days;APPROVE.days=v==='otro'?'otro':parseInt(v,10);renderDrawer();};
+    b.onclick=()=>{const v=b.dataset.days;APPROVE.days=v==='otro'?'otro':parseInt(v,10);renderTicksyDrawer();};
   });
   const apCustom=$('apCustom');
   if(apCustom) apCustom.oninput=()=>{APPROVE.custom=apCustom.value;updateApproveBtn(row);};
@@ -582,18 +641,7 @@ function renderDrawer(){
     if(r&&r.ok){toast('Cortesía quitada.');await refreshNow();} else toast(ERR[r&&r.error]||'No se pudo.',true);
   };
 
-  $('btnShowEmails').onclick=async()=>{
-    const box=$('emailsBox');
-    if(box.dataset.open==='1'){box.innerHTML='';box.dataset.open='0';return;}
-    box.innerHTML='<span class="muted">Cargando…</span>';
-    const r=TEAM_CACHE[row.id] || await rpc('api_super_list_team',{p_restaurant_id:row.id});
-    TEAM_CACHE[row.id]=r;
-    if(r&&r.ok){
-      box.innerHTML=(r.rows||[]).map(u=>'<span class="mail-chip">'+esc(u.email)+' · '+esc(u.role)+'</span>').join('')||'<span class="muted">Sin cuentas.</span>';
-      box.dataset.open='1';
-    }
-  };
-
+  loadTeam(row.id);
   loadHistory(row.id);
 }
 function updateApproveBtn(row){
@@ -619,6 +667,143 @@ async function loadHistory(rid){
     if(e.note&&e.kind!=='estado') sub.push(esc(e.note));
     return '<div class="hrow"><div><span class="hv">'+esc(parts.join(' · '))+'</span>'+(sub.length?'<br>'+sub.join(' · '):'')+'</div><div class="hw">'+fmtDate(e.created_at)+'</div></div>';
   }).join(''):'<span class="muted">Todavía sin movimientos.</span>';
+}
+
+/* ---------- varias apps: Todas · Ticksy · Despensy · Kontea ---------- */
+const APP_NAME={ticksy:'Ticksy',despensy:'Despensy',kontea:'Kontea'};
+const LEVELS={
+  ticksy:[['admin','Admin'],['empleado','Empleado']],
+  despensy:[['todo','Todo'],['revisar','Revisar'],['ninguno','Sin acceso']],
+  kontea:[['todo','Todo'],['ninguno','Sin acceso']]
+};
+function appInfo(id,app){const a=APPS[id]||{};return a[app]||{};}
+function planOf(id,app){
+  if(app==='ticksy'){const r=ROWS.find(b=>b.id===id)||{};return {plan_status:r.plan_status||'cortesia',ends_at:r.trial_ends_at};}
+  const i=appInfo(id,app);return {plan_status:i.plan_status||'cortesia',ends_at:i.ends_at||null};
+}
+const leftOf=p=>leftTxt({plan_status:p.plan_status,trial_ends_at:p.ends_at});
+function enUso(id,app){
+  if(app==='ticksy'){const r=ROWS.find(b=>b.id===id)||{};return Number(r.facturas_mes||0)>0||!!r.ultima_actividad;}
+  return !!appInfo(id,app).en_uso;
+}
+function render(){
+  renderTabs();
+  if(APP==='ticksy') return renderTicksyList();
+  renderOther();
+}
+function renderTabs(){
+  $('appTabs').innerHTML=['todas','ticksy','despensy','kontea'].map(k=>'<button type="button" role="tab" aria-selected="'+(APP===k)+'" class="'+(APP===k?'on':'')+'" data-app="'+k+'">'+(k==='todas'?'Todas':APP_NAME[k])+'</button>').join('');
+  $('appTabs').querySelectorAll('[data-app]').forEach(b=>{b.onclick=()=>{APP=b.dataset.app;try{localStorage.setItem('bo-app',APP);}catch(e){}render();};});
+}
+function renderOther(){
+  const ids=ROWS.map(b=>b.id), cnt=f=>ids.filter(f).length, sum=f=>ids.reduce((s,id)=>s+Number(f(id)||0),0);
+  let kp;
+  if(APP==='todas') kp=[['Negocios',ROWS.length],['Correos registrados',ROWS.reduce((s,b)=>s+Number(b.cuentas||0),0)],['Usan Despensy',cnt(id=>enUso(id,'despensy'))],['Usan Kontea',cnt(id=>enUso(id,'kontea'))]];
+  else if(APP==='despensy') kp=[['En uso',cnt(id=>enUso(id,'despensy'))],['Anotaciones (7 días)',sum(id=>appInfo(id,'despensy').anotaciones_7d)],['Productos',sum(id=>appInfo(id,'despensy').productos)],['Vencidos',cnt(id=>planOf(id,'despensy').plan_status==='vencido')]];
+  else kp=[['En uso',cnt(id=>enUso(id,'kontea'))],['Productos enlazados a tiendas',sum(id=>appInfo(id,'kontea').catalogo)],['Vencidos',cnt(id=>planOf(id,'kontea').plan_status==='vencido')]];
+  $('kpiBox').innerHTML=kp.map(([l,n])=>'<div class="kpi"><div class="n mono">'+n+'</div><div class="l">'+l+'</div></div>').join('');
+  const apps=APP==='todas'?['ticksy','despensy','kontea']:[APP];
+  const attn=ROWS.filter(b=>apps.some(a=>{const p=planOf(b.id,a);return p.plan_status==='vencido'||((p.plan_status==='prueba'||p.plan_status==='activo')&&p.ends_at&&(new Date(p.ends_at)-Date.now())<5*86400000);}));
+  $('alertBox').innerHTML=attn.length?'<div class="alert">⚠ '+attn.length+' negocio(s) con un plan vencido o por terminar (5 días o menos).</div>':'';
+  $('countLabel').textContent=ROWS.length+(ROWS.length===1?' negocio':' negocios')+(APP==='todas'?' · todas las apps':' · '+APP_NAME[APP]);
+  renderNotices();
+  $('tableBox').innerHTML=ROWS.length?ROWS.map(b=>{
+    if(APP==='todas'){
+      return '<div class="ticket'+(SELECTED===b.id?' selected':'')+'" data-id="'+b.id+'"><div class="top"><div style="min-width:0"><div class="biz-name">'+esc(b.nombre)+'</div>'+
+        '<div class="appchips" style="margin-top:9px">'+['ticksy','despensy','kontea'].map(a=>{const p=planOf(b.id,a),u=enUso(b.id,a);return '<span class="achip '+p.plan_status+(u?'':' off')+'">'+APP_NAME[a]+' · '+(u?PILL_TXT[p.plan_status]:'sin usar')+'</span>';}).join('')+'</div></div>'+
+        '<div class="date-col"><div class="l">cuentas</div><div class="v mono">'+b.cuentas+'</div></div></div></div>';
+    }
+    const p=planOf(b.id,APP),i=appInfo(b.id,APP),u=enUso(b.id,APP);
+    const stats=APP==='despensy'
+      ?[[i.productos||0,'productos'],[i.anotaciones_7d||0,'anotaciones 7 d']]
+      :[[i.catalogo||0,'enlazados']];
+    return '<div class="ticket'+(SELECTED===b.id?' selected':'')+'" data-id="'+b.id+'"><div class="top"><div><div class="biz-name">'+esc(b.nombre)+'</div>'+
+      '<div class="status '+p.plan_status+'"><span class="dot dot-'+p.plan_status+'"></span>'+PILL_TXT[p.plan_status]+(u?'':' · sin usar todavía')+'</div></div>'+
+      '<div class="date-col"><div class="l">acceso hasta</div><div class="v mono">'+(p.plan_status==='cortesia'?'—':fmtDate(p.ends_at))+'</div><div class="s">'+leftOf(p)+'</div></div></div>'+
+      '<div class="tear"></div><div class="bottom"><div class="stat-pair">'+stats.map(([n,l])=>'<div><div class="n mono">'+n+'</div><div class="l">'+l+'</div></div>').join('')+
+      '<div><div class="n mono" style="font-size:12px">'+esc(ago(i.ultimo_uso))+'</div><div class="l">último uso</div></div></div></div></div>';
+  }).join(''):'<div class="card empty">Todavía no hay negocios.</div>';
+  document.querySelectorAll('.ticket[data-id]').forEach(el=>{el.onclick=()=>selectRow(el.dataset.id);});
+  if(SELECTED) renderOtherDrawer(); else $('drawer').style.display='none';
+}
+function teamSecHtml(){return '<div class="team"><div class="h">Equipo y permisos</div><div id="teamBox2"><span class="muted">Cargando…</span></div></div>';}
+function renderOtherDrawer(){
+  const d=$('drawer'),row=ROWS.find(b=>b.id===SELECTED);
+  if(!row){d.style.display='none';return;}
+  d.style.display='block';
+  let body;
+  if(APP==='todas'){
+    body='<div class="drawer-body" style="margin-top:12px">'+['ticksy','despensy','kontea'].map(a=>{const p=planOf(row.id,a),u=enUso(row.id,a);
+      return '<div class="arow"><div><div style="font-weight:600;font-size:14px">'+APP_NAME[a]+'</div><div class="status '+p.plan_status+'" style="margin-top:4px"><span class="dot dot-'+p.plan_status+'"></span>'+PILL_TXT[p.plan_status]+(p.plan_status==='cortesia'?'':' · '+leftOf(p))+(u?'':' · sin usar')+'</div></div>'+
+        '<button class="btn small" data-goapp="'+a+'">Plan</button></div>';}).join('')+teamSecHtml()+'</div>';
+  }else{
+    const p=planOf(row.id,APP),cort=p.plan_status==='cortesia';
+    body='<div class="drawer-body"><div class="approve"><div class="ttl">Plan de '+APP_NAME[APP]+'</div>'+
+      '<div class="preview" style="margin-top:0">'+(cort?'En cortesía: no vence nunca.':'Acceso hasta <b>'+fmtDate(p.ends_at)+'</b> · '+leftOf(p)+'.')+'</div>'+
+      '<div class="chips">'+[30,15,7].map(n=>'<button class="chip" data-ext="'+n+'">+'+n+' días</button>').join('')+'<button class="chip" data-trial="14">Prueba 14 días</button></div>'+
+      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">'+
+        (cort?'':'<button class="btn" data-setst="cortesia">Pasar a Cortesía (sin vencimiento)</button>')+
+        (p.plan_status==='vencido'?'':'<button class="btn danger" data-setst="vencido">Bloquear '+APP_NAME[APP]+' ahora</button>')+
+      '</div><div class="foot" style="margin-top:10px">Aprobar días deja el plan Activo y suma al vencimiento actual (o cuenta desde hoy si ya venció).</div></div>'+teamSecHtml()+'</div>';
+  }
+  d.innerHTML='<div class="drawer-head"><div class="top"><div><div class="brand mono" style="font-size:11px">'+(APP==='todas'?'DIVENDE':APP_NAME[APP].toUpperCase())+' · NEGOCIO</div><h3>'+esc(row.nombre)+'</h3></div>'+
+    '<button class="btn" id="drawerClose" style="padding:3px 9px" aria-label="Cerrar">✕</button></div><div class="muted">'+row.cuentas+' cuentas · creado '+fmtDate(row.created_at)+'</div></div>'+body;
+  $('drawerClose').onclick=()=>{SELECTED=null;render();};
+  d.querySelectorAll('[data-goapp]').forEach(b=>{b.onclick=()=>{APP=b.dataset.goapp;try{localStorage.setItem('bo-app',APP);}catch(e){}render();};});
+  const setPlan=async(status,ends,msg)=>{
+    const r=await rpc('api_super_set_app_plan',{p_restaurant_id:row.id,p_app:APP,p_status:status,p_ends_at:ends});
+    if(r&&r.ok){toast(msg);await refreshNow();}else toast(ERR[r&&r.error]||'No se pudo.',true);
+  };
+  d.querySelectorAll('[data-ext]').forEach(b=>{b.onclick=()=>{const p=planOf(row.id,APP),n=+b.dataset.ext;
+    const base=Math.max(Date.now(),p.ends_at&&p.plan_status!=='cortesia'?new Date(p.ends_at).getTime():0),end=new Date(base+n*86400000);
+    if(!confirm('¿Aprobar '+n+' días de '+APP_NAME[APP]+' para "'+row.nombre+'"? Quedará activo hasta el '+fmtDate(end)+'.'))return;
+    setPlan('activo',end.toISOString(),APP_NAME[APP]+' activo hasta '+fmtDate(end)+'.');};});
+  d.querySelectorAll('[data-trial]').forEach(b=>{b.onclick=()=>{const end=new Date(Date.now()+14*86400000);
+    if(!confirm('¿Poner '+APP_NAME[APP]+' en prueba por 14 días para "'+row.nombre+'"?'))return;
+    setPlan('prueba',end.toISOString(),'Prueba hasta '+fmtDate(end)+'.');};});
+  d.querySelectorAll('[data-setst]').forEach(b=>{b.onclick=()=>{const st=b.dataset.setst;
+    if(!confirm(st==='vencido'?'¿Bloquear '+APP_NAME[APP]+' para "'+row.nombre+'"? No podrán usarla hasta que apruebes días.':'¿Pasar '+APP_NAME[APP]+' de "'+row.nombre+'" a Cortesía? No vencerá nunca.'))return;
+    setPlan(st,null,st==='vencido'?'Bloqueado.':'Ahora está en Cortesía.');};});
+  loadTeam(row.id);
+}
+const normName=n=>String(n||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim().split(/\s+/)[0]||'';
+async function loadTeam(rid,force){
+  let r=TEAM2[rid];
+  if(!r||force){r=await rpc('api_super_team_apps',{p_restaurant_id:rid});TEAM2[rid]=r;}
+  const box=$('teamBox2');
+  if(!box||SELECTED!==rid) return;
+  if(!r||!r.ok){box.innerHTML='<span class="muted">No se pudo cargar el equipo.</span>';return;}
+  const rows=r.rows||[],grp={};
+  rows.filter(u=>u.active).forEach(u=>{const k=normName(u.name);(grp[k]=grp[k]||[]).push(u);});
+  const dup=Object.values(grp).filter(g=>g.length>1);
+  const usoTxt=u=>['ticksy','despensy','kontea'].map(a=>APP_NAME[a]+': '+(u.uso&&u.uso[a]?ago(u.uso[a]):'—')).join(' · ');
+  const sel=(u,a)=>{const v=a==='ticksy'?u.role:((u.acceso&&u.acceso[a])||'todo');
+    return '<div><label for="pv-'+a+'-'+u.user_id+'">'+APP_NAME[a]+'</label><select id="pv-'+a+'-'+u.user_id+'" data-uid="'+u.user_id+'" data-papp="'+a+'"'+(u.active?'':' disabled')+'>'+
+      LEVELS[a].map(([k,l])=>'<option value="'+k+'"'+(k===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div>';};
+  box.innerHTML=(dup.length?'<div class="warnbox">Posibles cuentas repetidas: '+dup.map(g=>esc(g[0].name.split(' ')[0])+' ('+g.length+')').join(', ')+'. Mirá el último uso y desactivá la que no se usa.</div>':'')+
+    rows.map(u=>{const isDup=u.active&&(grp[normName(u.name)]||[]).length>1;
+      return '<div class="person'+(u.active?'':' off')+'"><div class="pn">'+esc(u.name)+(u.is_owner?'<span class="tag">dueño</span>':'')+(isDup?'<span class="tag w">¿repetida?</span>':'')+(u.active?'':'<span class="tag b">desactivada</span>')+'</div>'+
+        '<div class="pe">'+esc(u.email||'')+'</div>'+
+        '<div class="pu">Último ingreso: '+esc(u.ultimo_ingreso?ago(u.ultimo_ingreso):'nunca')+'<br>'+esc(usoTxt(u))+'</div>'+
+        '<div class="pgrid">'+sel(u,'ticksy')+sel(u,'despensy')+sel(u,'kontea')+'</div>'+
+        '<div class="pact"><button class="btn small'+(u.active?' danger':'')+'" data-act-uid="'+u.user_id+'" data-on="'+(u.active?'0':'1')+'">'+(u.active?'Desactivar':'Activar')+'</button></div></div>';}).join('')+
+    '<div class="foot" style="margin-top:10px">El uso por app se registra desde el 15 dic 2026. "Revisar" en Despensy deja anotar inventario y avisar que algo se acabó, pero no editar productos ni marcar "Ya lo pedí".</div>';
+  box.querySelectorAll('[data-papp]').forEach(s=>{s.onchange=async()=>{
+    const u=rows.find(x=>x.user_id===s.dataset.uid),a=s.dataset.papp,prev=a==='ticksy'?u.role:((u.acceso&&u.acceso[a])||'todo');
+    s.disabled=true;
+    const r2=await rpc('api_super_set_acceso',{p_restaurant_id:rid,p_user_id:u.user_id,p_app:a,p_nivel:s.value});
+    s.disabled=false;
+    if(r2&&r2.ok){if(a==='ticksy')u.role=s.value;else{u.acceso=u.acceso||{};u.acceso[a]=s.value;}toast(u.name.split(' ')[0]+': '+APP_NAME[a]+' → '+s.options[s.selectedIndex].text+'.');}
+    else{s.value=prev;toast(ERR[r2&&r2.error]||'No se pudo guardar.',true);}
+  };});
+  box.querySelectorAll('[data-act-uid]').forEach(b=>{b.onclick=async()=>{
+    const u=rows.find(x=>x.user_id===b.dataset.actUid),on=b.dataset.on==='1';
+    if(!confirm(on?'¿Activar de nuevo la cuenta de '+u.name+'?':'¿Desactivar la cuenta de '+u.name+' ('+(u.email||'')+')? No va a poder entrar a ninguna app hasta que la actives.'))return;
+    b.disabled=true;
+    const r2=await rpc('api_super_set_activo',{p_restaurant_id:rid,p_user_id:u.user_id,p_active:on});
+    if(r2&&r2.ok){toast(on?'Cuenta activada.':'Cuenta desactivada.');await loadTeam(rid,true);refreshNow();}
+    else{b.disabled=false;toast(ERR[r2&&r2.error]||'No se pudo.',true);}
+  };});
 }
 
 /* ---------- ajustes de cobro y avisos ---------- */
