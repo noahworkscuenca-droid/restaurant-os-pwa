@@ -1176,6 +1176,7 @@ async function enterApp(){
   fillCats();loadSuppliers();
   setBadge();
   applyRole();show('scan');retryPending(true);
+  try{sb&&sb.rpc('api_app_entrar',{p_app:'ticksy'}).then(()=>{},()=>{});}catch(e){} // último uso, para el Back Office
 }
 function applyRole(){
   const emp=ME&&ME.role==='empleado';
