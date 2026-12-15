@@ -189,6 +189,18 @@ label{font-size:12px;font-weight:500;color:var(--muted);display:block;margin-bot
 .pgrid label{font-size:10.5px;margin-bottom:3px}
 .pgrid select{padding:8px;font-size:12.5px}
 .pact{display:flex;justify-content:flex-end;margin-top:9px}
+/* por renovar */
+.renew{margin-bottom:18px;border-color:#5a4520}
+.renew .rt{font-size:15px;font-weight:600;display:flex;align-items:center;gap:4px;margin-bottom:4px}
+.ritem{padding:12px 0;border-top:1px solid var(--line2)}
+.ritem:first-of-type{border-top:0}
+.ritem .rn{font-weight:600;font-size:14px}
+.ritem .rs{font-size:12.5px;margin-top:3px}
+.rrow{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;align-items:center}
+.rrow input{flex:1 1 150px;width:auto;padding:8px 10px}
+.rrow .btn{min-height:40px;padding:0 14px}
+.btn.wa{color:var(--good);border-color:var(--good-bd)}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
 /* estadísticas */
 .sectabs{margin-bottom:12px}
 .sectabs button{font-size:15px}
@@ -265,6 +277,7 @@ label{font-size:12px;font-weight:500;color:var(--muted);display:block;margin-bot
   <div class="apptabs sectabs" id="secTabs" role="tablist" aria-label="Sección"></div>
   <div id="secStats" style="display:none"></div>
   <div id="secNeg">
+  <div id="renewBox"></div>
   <div class="apptabs" id="appTabs" role="tablist" aria-label="App"></div>
 
   <div id="noticesBox"></div>
@@ -411,6 +424,7 @@ async function boot(){
     return;
   }
   applyData(d);
+  await loadContactos();
   showApp(true);
   fillSettings();
   render();
@@ -728,6 +742,7 @@ function enUso(id,app){
 }
 function render(){
   renderTabs();
+  renderRenew();
   if(APP==='ticksy') return renderTicksyList();
   renderOther();
 }
@@ -773,7 +788,7 @@ function renderOtherDrawer(){
   d.style.display='block';
   let body;
   if(APP==='todas'){
-    body='<div class="drawer-body" style="margin-top:12px">'+['ticksy','despensy','kontea'].map(a=>{const p=planOf(row.id,a),u=enUso(row.id,a);
+    body='<div class="drawer-body" style="margin-top:12px"><div class="arow"><div><div style="font-weight:600;font-size:14px">WhatsApp del negocio</div><div class="muted">'+(CONTACTOS[row.id]?'+'+esc(CONTACTOS[row.id]):'Sin número')+'</div></div><button class="btn small" id="editWa">'+(CONTACTOS[row.id]?'Editar':'Agregar')+'</button></div>'+['ticksy','despensy','kontea'].map(a=>{const p=planOf(row.id,a),u=enUso(row.id,a);
       return '<div class="arow"><div><div style="font-weight:600;font-size:14px">'+APP_NAME[a]+'</div><div class="status '+p.plan_status+'" style="margin-top:4px"><span class="dot dot-'+p.plan_status+'"></span>'+PILL_TXT[p.plan_status]+(p.plan_status==='cortesia'?'':' · '+leftOf(p))+(u?'':' · sin usar')+'</div></div>'+
         '<button class="btn small" data-goapp="'+a+'">Plan</button></div>';}).join('')+teamSecHtml()+'</div>';
   }else{
@@ -790,6 +805,7 @@ function renderOtherDrawer(){
   d.innerHTML='<div class="drawer-head"><div class="top"><div><div class="brand mono" style="font-size:11px">'+(APP==='todas'?'DIVENDE':APP_NAME[APP].toUpperCase())+' · NEGOCIO</div><h3>'+esc(row.nombre)+'</h3></div>'+
     '<button class="btn" id="drawerClose" style="padding:3px 9px" aria-label="Cerrar">✕</button></div><div class="muted">'+row.cuentas+' cuentas · creado '+fmtDate(row.created_at)+'</div></div>'+body;
   $('drawerClose').onclick=()=>{SELECTED=null;render();};
+  if($('editWa'))$('editWa').onclick=()=>editContacto(row);
   d.querySelectorAll('[data-goapp]').forEach(b=>{b.onclick=()=>{APP=b.dataset.goapp;try{localStorage.setItem('bo-app',APP);}catch(e){}render();};});
   const setPlan=async(status,ends,msg,amt)=>{
     const r=await rpc('api_super_set_app_plan',{p_restaurant_id:row.id,p_app:APP,p_status:status,p_ends_at:ends,p_amount:amt==null?null:amt,p_note:null});
@@ -846,6 +862,59 @@ async function loadTeam(rid,force){
     if(r2&&r2.ok){toast(on?'Cuenta activada.':'Cuenta desactivada.');await loadTeam(rid,true);refreshNow();}
     else{b.disabled=false;toast(ERR[r2&&r2.error]||'No se pudo.',true);}
   };});
+}
+
+/* ---------- Por renovar: todo lo vencido o por vencer, renovable con un toque ---------- */
+let CONTACTOS={};
+async function loadContactos(){const r=await rpc('api_super_contactos',{});if(r&&r.ok)CONTACTOS=r.rows||{};}
+function porRenovar(){
+  const out=[];
+  ROWS.forEach(b=>['ticksy','despensy','kontea'].forEach(a=>{
+    if(a!=='ticksy'&&!enUso(b.id,a))return;
+    const p=planOf(b.id,a);
+    if(p.plan_status==='cortesia')return;
+    const ms=p.ends_at?new Date(p.ends_at)-Date.now():-1;
+    if(p.plan_status==='vencido'||ms<7*86400000)out.push({b,a,p,ms});
+  }));
+  return out.sort((x,y)=>x.ms-y.ms);
+}
+function waLink(id,a,p,nombre){
+  const n=CONTACTOS[id];if(!n)return '';
+  const venc=p.plan_status==='vencido'||(p.ends_at&&new Date(p.ends_at)<new Date());
+  const msg='Hola, te escribo de Divende. '+(venc?'El plan de '+APP_NAME[a]+' de '+nombre+' venció.':'El plan de '+APP_NAME[a]+' de '+nombre+' vence el '+fmtDate(p.ends_at)+'.')+' ¿Querés renovarlo?';
+  return 'https://wa.me/'+n+'?text='+encodeURIComponent(msg);
+}
+function renderRenew(){
+  const box=$('renewBox');if(!box)return;
+  const L=porRenovar();
+  if(!L.length){box.innerHTML='';return;}
+  box.innerHTML='<div class="card renew"><div class="rt">Por renovar<span class="badge">'+L.length+'</span></div>'+L.map((x,i)=>{
+    const venc=x.p.plan_status==='vencido'||x.ms<0, wa=waLink(x.b.id,x.a,x.p,x.b.nombre);
+    const st=venc?'<span class="bad">Venció'+(x.p.ends_at?' '+esc(ago(x.p.ends_at))+'':'')+' · bloqueado</span>'
+      :'<span class="warn">'+(x.p.plan_status==='prueba'?'Prueba termina':'Vence')+' '+(x.ms<86400000?'en menos de 24 h':'en '+Math.ceil(x.ms/86400000)+' días')+' · '+fmtDate(x.p.ends_at)+'</span>';
+    return '<div class="ritem"><div class="rn">'+esc(x.b.nombre)+' · '+APP_NAME[x.a]+'</div><div class="rs">'+st+'</div>'+
+      '<div class="rrow"><input id="rAmt'+i+'" inputmode="numeric" placeholder="Monto ₡ (opcional)" aria-label="Monto recibido"><button class="btn primary small" data-ren="'+i+'" data-d="30">+30 días</button><button class="btn small" data-ren="'+i+'" data-d="15">+15</button>'+
+      (wa?'<a class="btn small wa" href="'+esc(wa)+'" target="_blank" rel="noopener">WhatsApp</a>':'<button class="btn small wa" data-wa="'+i+'">+ WhatsApp</button>')+'</div></div>';
+  }).join('')+'</div>';
+  box.querySelectorAll('[data-ren]').forEach(btn=>{btn.onclick=async()=>{
+    const x=L[+btn.dataset.ren],d=+btn.dataset.d,a=String(($('rAmt'+btn.dataset.ren)||{}).value||'').replace(/[^0-9.]/g,''),amt=a===''?null:Number(a);
+    const base=Math.max(Date.now(),x.p.ends_at?new Date(x.p.ends_at).getTime():0),end=new Date(base+d*86400000);
+    if(!confirm('¿Renovar '+APP_NAME[x.a]+' de "'+x.b.nombre+'" por '+d+' días'+(amt?' (pago de '+crc(amt)+')':'')+'? Queda activo hasta el '+fmtDate(end)+'.'))return;
+    btn.disabled=true;
+    const r=x.a==='ticksy'
+      ?await rpc('api_super_extend',{p_restaurant_id:x.b.id,p_days:d,p_paid:true,p_amount:amt,p_note:null})
+      :await rpc('api_super_set_app_plan',{p_restaurant_id:x.b.id,p_app:x.a,p_status:'activo',p_ends_at:end.toISOString(),p_amount:amt,p_note:null});
+    if(r&&r.ok){toast(APP_NAME[x.a]+' de '+x.b.nombre+' renovado hasta el '+fmtDate(x.a==='ticksy'&&r.trial_ends_at?r.trial_ends_at:end)+'. Ya pueden tocar «Ya renové».');STATS=null;await refreshNow();}
+    else{btn.disabled=false;toast(ERR[r&&r.error]||'No se pudo renovar.',true);}
+  };});
+  box.querySelectorAll('[data-wa]').forEach(btn=>{btn.onclick=()=>editContacto(L[+btn.dataset.wa].b);});
+}
+async function editContacto(b){
+  const v=prompt('WhatsApp de '+b.nombre+' (con código de país; si es de Costa Rica bastan los 8 números):',CONTACTOS[b.id]||'');
+  if(v===null)return;
+  const r=await rpc('api_super_set_contacto',{p_restaurant_id:b.id,p_whatsapp:v});
+  if(r&&r.ok){CONTACTOS[b.id]=r.whatsapp;toast(r.whatsapp?'WhatsApp guardado.':'WhatsApp borrado.');render();}
+  else toast(ERR[r&&r.error]||'No se pudo guardar.',true);
 }
 
 /* ---------- secciones: Negocios · Estadísticas · Dinero · Errores ---------- */
