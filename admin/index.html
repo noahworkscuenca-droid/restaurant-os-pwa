@@ -189,7 +189,41 @@ label{font-size:12px;font-weight:500;color:var(--muted);display:block;margin-bot
 .pgrid label{font-size:10.5px;margin-bottom:3px}
 .pgrid select{padding:8px;font-size:12.5px}
 .pact{display:flex;justify-content:flex-end;margin-top:9px}
+/* estadísticas */
+.sectabs{margin-bottom:12px}
+.sectabs button{font-size:15px}
+.scard{margin-bottom:14px;padding:14px 16px}
+.scard .st{font-size:13px;font-weight:600;margin-bottom:10px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:150px}
+.bcol{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;min-width:0}
+.bcol i{display:block;width:100%;background:#2c5b3c;border-radius:4px 4px 0 0}
+.bcol i.h{background:var(--good)}
+.bcol .bv{font-size:10px;color:var(--muted)}
+.bcol .bl{font-size:10px;color:var(--dim)}
+.tscroll{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
+.tbl th{text-align:left;font-size:11px;color:var(--dim);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:9px 8px;border-bottom:1px solid var(--line2);vertical-align:top}
+.tbl a{color:var(--info);text-decoration:none}
+.ok{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:14px}
+.sgrid .scard{margin:0}
+.lrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line2);font-size:13px}
+.lrow:first-of-type{border-top:0}
+.lrow .la{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lrow .lb{flex:none}
+.lbar{flex:0 0 60px;height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}
+.lbar i{display:block;height:100%;background:var(--good)}
+.erow{padding:9px 0;border-top:1px solid var(--line2);font-size:12px}
+.erow:first-of-type{border-top:0}
+.erow .em{color:var(--ink);font-size:12px;word-break:break-word;margin-bottom:3px}
+.row3{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr) minmax(0,.7fr) auto;gap:8px}
 @media (max-width:760px){
+  .sectabs button{padding:0 10px;font-size:14px}
+  .row3{grid-template-columns:1fr}
+  .bars{height:120px;gap:2px}
+  .bcol .bv{display:none}
+
   .wrap{padding:16px 12px 60px}
   .drawer{order:-1;max-width:none;width:100%;flex-basis:100%}
   .kpi{flex-basis:108px;padding:13px 14px}
@@ -228,6 +262,9 @@ label{font-size:12px;font-weight:500;color:var(--muted);display:block;margin-bot
     <button class="btn" id="btnLogout">Salir</button>
   </div>
 
+  <div class="apptabs sectabs" id="secTabs" role="tablist" aria-label="Sección"></div>
+  <div id="secStats" style="display:none"></div>
+  <div id="secNeg">
   <div class="apptabs" id="appTabs" role="tablist" aria-label="App"></div>
 
   <div id="noticesBox"></div>
@@ -281,6 +318,7 @@ label{font-size:12px;font-weight:500;color:var(--muted);display:block;margin-bot
   </div>
 
   <div class="foot">"Visible" deja que ese restaurante vea su propio estado de suscripción dentro de Ticksy. El bloqueo, en cambio, aplica siempre cuando se acaba el plazo (salvo en Cortesía). Tocá una tarjeta para ver el detalle y aprobar más días.</div>
+  </div>
 </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -376,13 +414,15 @@ async function boot(){
   showApp(true);
   fillSettings();
   render();
+  showSec();
   if(!POLL) POLL=setInterval(refreshQuiet,60000);
 }
 // Refresco silencioso cada minuto: trae registros nuevos y avisos sin tocar lo que estas escribiendo.
 async function refreshQuiet(){
   if(document.hidden||!sb) return;
   const ae=document.activeElement;
-  if(ae&&(ae.closest('#drawer')||ae.closest('#settingsCard'))) return;
+  if(ae&&(ae.closest('#drawer')||ae.closest('#settingsCard')||ae.closest('#secStats'))) return;
+  if(SEC!=='negocios'){await loadStats();showSec();return;}
   const d=await loadAll();
   if(!d.a||!d.a.ok) return;
   applyData(d);
@@ -740,6 +780,7 @@ function renderOtherDrawer(){
     const p=planOf(row.id,APP),cort=p.plan_status==='cortesia';
     body='<div class="drawer-body"><div class="approve"><div class="ttl">Plan de '+APP_NAME[APP]+'</div>'+
       '<div class="preview" style="margin-top:0">'+(cort?'En cortesía: no vence nunca.':'Acceso hasta <b>'+fmtDate(p.ends_at)+'</b> · '+leftOf(p)+'.')+'</div>'+
+      '<div class="field" style="margin-bottom:10px"><input id="apAmt" inputmode="numeric" placeholder="Monto recibido en ₡ (opcional)"></div>'+
       '<div class="chips">'+[30,15,7].map(n=>'<button class="chip" data-ext="'+n+'">+'+n+' días</button>').join('')+'<button class="chip" data-trial="14">Prueba 14 días</button></div>'+
       '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">'+
         (cort?'':'<button class="btn" data-setst="cortesia">Pasar a Cortesía (sin vencimiento)</button>')+
@@ -750,14 +791,15 @@ function renderOtherDrawer(){
     '<button class="btn" id="drawerClose" style="padding:3px 9px" aria-label="Cerrar">✕</button></div><div class="muted">'+row.cuentas+' cuentas · creado '+fmtDate(row.created_at)+'</div></div>'+body;
   $('drawerClose').onclick=()=>{SELECTED=null;render();};
   d.querySelectorAll('[data-goapp]').forEach(b=>{b.onclick=()=>{APP=b.dataset.goapp;try{localStorage.setItem('bo-app',APP);}catch(e){}render();};});
-  const setPlan=async(status,ends,msg)=>{
-    const r=await rpc('api_super_set_app_plan',{p_restaurant_id:row.id,p_app:APP,p_status:status,p_ends_at:ends});
+  const setPlan=async(status,ends,msg,amt)=>{
+    const r=await rpc('api_super_set_app_plan',{p_restaurant_id:row.id,p_app:APP,p_status:status,p_ends_at:ends,p_amount:amt==null?null:amt,p_note:null});
     if(r&&r.ok){toast(msg);await refreshNow();}else toast(ERR[r&&r.error]||'No se pudo.',true);
   };
   d.querySelectorAll('[data-ext]').forEach(b=>{b.onclick=()=>{const p=planOf(row.id,APP),n=+b.dataset.ext;
     const base=Math.max(Date.now(),p.ends_at&&p.plan_status!=='cortesia'?new Date(p.ends_at).getTime():0),end=new Date(base+n*86400000);
     if(!confirm('¿Aprobar '+n+' días de '+APP_NAME[APP]+' para "'+row.nombre+'"? Quedará activo hasta el '+fmtDate(end)+'.'))return;
-    setPlan('activo',end.toISOString(),APP_NAME[APP]+' activo hasta '+fmtDate(end)+'.');};});
+    const a=String(($('apAmt')||{}).value||'').replace(/[^0-9.]/g,'');
+    setPlan('activo',end.toISOString(),APP_NAME[APP]+' activo hasta '+fmtDate(end)+'.',a===''?null:Number(a));STATS=null;};});
   d.querySelectorAll('[data-trial]').forEach(b=>{b.onclick=()=>{const end=new Date(Date.now()+14*86400000);
     if(!confirm('¿Poner '+APP_NAME[APP]+' en prueba por 14 días para "'+row.nombre+'"?'))return;
     setPlan('prueba',end.toISOString(),'Prueba hasta '+fmtDate(end)+'.');};});
@@ -804,6 +846,109 @@ async function loadTeam(rid,force){
     if(r2&&r2.ok){toast(on?'Cuenta activada.':'Cuenta desactivada.');await loadTeam(rid,true);refreshNow();}
     else{b.disabled=false;toast(ERR[r2&&r2.error]||'No se pudo.',true);}
   };});
+}
+
+/* ---------- secciones: Negocios · Estadísticas · Dinero · Errores ---------- */
+let SEC='negocios', STATS=null;
+try{SEC=localStorage.getItem('bo-sec')||'negocios';}catch(e){}
+const SECS=[['negocios','Negocios'],['stats','Estadísticas'],['dinero','Dinero'],['errores','Errores']];
+const TIPO_TXT={app:'App',web:'Web',cliente:'Cliente'};
+const DISP_TXT={telefono:'Teléfono',tablet:'Tablet',computadora:'Computadora',otro:'Otro'};
+function renderSecTabs(){
+  const n=STATS&&STATS.kpis?(Number(STATS.kpis.errores_24h||0)+Number(STATS.kpis.sitios_caidos||0)):0;
+  $('secTabs').innerHTML=SECS.map(([k,l])=>'<button type="button" role="tab" aria-selected="'+(SEC===k)+'" class="'+(SEC===k?'on':'')+'" data-sec="'+k+'">'+l+(k==='errores'&&n?'<span class="badge">'+n+'</span>':'')+'</button>').join('');
+  $('secTabs').querySelectorAll('[data-sec]').forEach(b=>{b.onclick=()=>{SEC=b.dataset.sec;try{localStorage.setItem('bo-sec',SEC);}catch(e){}showSec();};});
+}
+async function loadStats(){const r=await rpc('api_super_stats',{});if(r&&r.ok)STATS=r;return r;}
+async function showSec(){
+  renderSecTabs();
+  const neg=SEC==='negocios';
+  $('secNeg').style.display=neg?'block':'none';
+  $('secStats').style.display=neg?'none':'block';
+  if(neg) return;
+  if(!STATS){$('secStats').innerHTML='<div class="card empty">Cargando…</div>';await loadStats();renderSecTabs();}
+  if(!STATS){$('secStats').innerHTML='<div class="card empty">No se pudieron cargar las estadísticas.</div>';return;}
+  if(SEC==='stats') renderStats(); else if(SEC==='dinero') renderDinero(); else renderErrores();
+}
+const kpiHtml=kp=>'<div class="kpis"><div class="kpirow">'+kp.map(([l,n,s])=>'<div class="kpi"><div class="n mono">'+n+'</div><div class="l">'+l+(s?'<br><span style="color:'+(s.c||'var(--muted)')+'">'+s.t+'</span>':'')+'</div></div>').join('')+'</div></div>';
+const num=n=>Number(n||0).toLocaleString('es-CR');
+function pct(a,b){a=Number(a||0);b=Number(b||0);if(!b)return a?{t:'nuevo',c:'var(--good)'}:null;const p=Math.round((a-b)*100/b);return {t:(p>=0?'+':'')+p+'% vs. ayer',c:p>=0?'var(--good)':'var(--bad)'};}
+function bars(serie,key){
+  const max=Math.max(1,...serie.map(d=>Number(d[key]||0)));
+  return '<div class="bars" role="img" aria-label="Visitas por día">'+serie.map((d,i)=>{const v=Number(d[key]||0);
+    return '<div class="bcol" title="'+esc(new Date(d.dia+'T12:00:00').toLocaleDateString('es-CR',{weekday:'short',day:'numeric',month:'short'}))+': '+v+'"><span class="bv mono">'+(v||'')+'</span><i style="height:'+Math.max(2,Math.round(v*100/max))+'%"'+(i===serie.length-1?' class="h"':'')+'></i><span class="bl">'+new Date(d.dia+'T12:00:00').getDate()+'</span></div>';}).join('')+'</div>';
+}
+function listCard(title,rows,empty){
+  return '<div class="card scard"><div class="st">'+title+'</div>'+(rows.length?rows.map(([a,b,w])=>'<div class="lrow"><span class="la">'+a+'</span><span class="lb mono">'+b+'</span>'+(w!=null?'<span class="lbar"><i style="width:'+w+'%"></i></span>':'')+'</div>').join(''):'<div class="muted" style="padding:6px 0">'+empty+'</div>')+'</div>';
+}
+function estadoTxt(s){
+  if(!s.activo) return '<span class="muted">Pausado</span>';
+  const e=s.estado;
+  if(!e) return '<span class="muted">Revisando…</span>';
+  if(e.ok) return '<span class="ok">En línea</span>';
+  return '<span class="bad">Caído'+(s.ultimo_ok?' · '+esc(ago(s.ultimo_ok).replace('hace ',''))+'':'')+'</span>';
+}
+function renderStats(){
+  const k=STATS.kpis,S=STATS.sitios||[],tot=a=>a.reduce((s,x)=>s+Number(x.n||0),0);
+  const dev=STATS.dispositivos||[],dt=tot(dev),ref=STATS.referencias||[],rt=tot(ref),pa=STATS.paises||[],pt=tot(pa);
+  $('secStats').innerHTML=kpiHtml([
+    ['visitas hoy',num(k.visitas_hoy),pct(k.visitas_hoy,k.visitas_ayer)],
+    ['personas distintas hoy',num(k.unicos_hoy)],
+    ['usando las apps hoy',num(k.personas_apps_hoy)],
+    ['sitios caídos',k.sitios_caidos?'<span class="bad">'+k.sitios_caidos+'</span>':'0']])+
+    '<div class="section-label">'+(k.desde?'Contando desde el '+fmtDate(k.desde)+'. Sin cookies: "personas distintas" es aproximado.':'Todavía no hay visitas: el contador empieza a sumar apenas alguien entre a un sitio.')+'</div>'+
+    '<div class="card scard"><div class="st">Visitas · últimos 14 días</div>'+bars(STATS.serie||[],'visitas')+'</div>'+
+    '<div class="card scard"><div class="st">Sitios y apps</div><div class="tscroll"><table class="tbl"><thead><tr><th>Sitio</th><th>Visitas 7 d</th><th>Personas</th><th>Estado</th><th>Disponible</th><th>Errores</th></tr></thead><tbody>'+
+      S.map(s=>'<tr><td><b>'+esc(s.nombre)+'</b><br><span class="muted">'+TIPO_TXT[s.tipo]+' · <a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.url.replace(/^https:\/\//,'').replace(/\/$/,''))+'</a></span></td><td class="mono">'+num(s.visitas_7d)+'</td><td class="mono">'+num(s.unicos_7d)+'</td><td>'+estadoTxt(s)+'</td><td class="mono">'+(s.uptime_7d!=null?s.uptime_7d+'%':'—')+'</td><td class="mono'+(s.errores_7d?' warn':'')+'">'+num(s.errores_7d)+'</td></tr>').join('')+
+    '</tbody></table></div></div>'+
+    '<div class="sgrid">'+
+      listCard('Páginas más vistas · 7 días',(STATS.paginas||[]).map(p=>[esc((S.find(s=>s.slug===p.sitio)||{}).nombre||p.sitio)+' <span class="muted">'+esc(p.path)+'</span>',num(p.n)]),'Sin visitas todavía.')+
+      listCard('De dónde llegan · 30 días',ref.map(r=>[esc(r.ref),num(r.n),Math.round(r.n*100/rt)]),'Aún nadie llegó desde otro sitio.')+
+      listCard('Dispositivos · 30 días',dev.map(d=>[DISP_TXT[d.d]||esc(d.d),Math.round(d.n*100/dt)+'%',Math.round(d.n*100/dt)]),'Sin datos.')+
+      listCard('Países · 30 días',pa.map(p=>[esc(p.p),num(p.n),Math.round(p.n*100/pt)]),'Sin datos de país.')+
+    '</div>'+
+    '<div class="card scard"><button class="btn settings-toggle" id="btnSitios"><span>Agregar o pausar sitios</span><span>▾</span></button><div id="sitiosBody" style="display:none;margin-top:14px">'+
+      S.map(s=>'<div class="lrow"><span class="la">'+esc(s.nombre)+' <span class="muted">'+esc(s.slug)+'</span></span><button class="btn small" data-copy="'+esc(s.slug)+'">Copiar código</button><button class="toggle'+(s.activo?' on':'')+'" data-sact="'+esc(s.slug)+'" aria-label="Contar '+esc(s.nombre)+'"><span class="knob"></span></button></div>').join('')+
+      '<div class="row3" style="margin-top:14px"><input id="nsNombre" placeholder="Nombre (ej. Manual en 5 y 7)" maxlength="60"><input id="nsUrl" placeholder="https://…" inputmode="url"><select id="nsTipo"><option value="web">Web</option><option value="cliente">Cliente</option><option value="app">App</option></select><button class="btn primary" id="nsAdd">Agregar</button></div>'+
+      '<div class="foot">Para que un sitio cuente visitas, pegá su código antes de &lt;/body&gt;. El chequeo de caídas funciona aunque no tenga el código.</div>'+
+    '</div></div>';
+  $('btnSitios').onclick=()=>{const b=$('sitiosBody');b.style.display=b.style.display==='none'?'block':'none';};
+  document.querySelectorAll('[data-copy]').forEach(b=>{b.onclick=async()=>{const t='<script defer src="https://ticksy.divende.com/s.js" data-sitio="'+b.dataset.copy+'"><\/script>';try{await navigator.clipboard.writeText(t);toast('Código copiado.');}catch(e){prompt('Copiá este código:',t);}};});
+  document.querySelectorAll('[data-sact]').forEach(b=>{b.onclick=async()=>{const s=S.find(x=>x.slug===b.dataset.sact);
+    const r=await rpc('api_super_upsert_sitio',{p_slug:s.slug,p_nombre:s.nombre,p_url:s.url,p_tipo:s.tipo,p_activo:!s.activo});
+    if(r&&r.ok){await loadStats();renderStats();}else toast(ERR[r&&r.error]||'No se pudo.',true);};});
+  $('nsAdd').onclick=async()=>{
+    const nombre=$('nsNombre').value.trim(),url=$('nsUrl').value.trim();
+    const slug=nombre.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
+    if(!nombre||slug.length<2){toast('Escribí el nombre del sitio.',true);return;}
+    if(!/^https:\/\/[^ ]+\.[^ ]+/.test(url)){toast('La dirección tiene que empezar con https://',true);return;}
+    const r=await rpc('api_super_upsert_sitio',{p_slug:slug,p_nombre:nombre,p_url:url,p_tipo:$('nsTipo').value,p_activo:true});
+    if(r&&r.ok){toast('Sitio agregado. Copiá su código y pegalo en el sitio.');await loadStats();renderStats();$('sitiosBody').style.display='block';}else toast(ERR[r&&r.error]||'No se pudo agregar.',true);
+  };
+}
+function renderDinero(){
+  const k=STATS.kpis,usd=Number(k.usd_por_escaneo||0),D=STATS.dinero||[],P=STATS.pagos||[];
+  const crcDiff=(a,b)=>{a=Number(a||0);b=Number(b||0);if(!b)return null;const p=Math.round((a-b)*100/b);return {t:(p>=0?'+':'')+p+'% vs. mes pasado',c:p>=0?'var(--good)':'var(--bad)'};};
+  $('secStats').innerHTML=kpiHtml([
+    ['cobrado este mes',crc(k.cobrado_mes),crcDiff(k.cobrado_mes,k.cobrado_mes_ant)],
+    ['mes pasado',crc(k.cobrado_mes_ant)],
+    ['escaneos con IA este mes',num(k.escaneos_mes)],
+    ['gasto de IA estimado','$'+(Number(k.escaneos_mes||0)*usd).toFixed(2)]])+
+    '<div class="section-label">Lo cobrado sale de los pagos que anotás al aprobar días (con "Pago recibido" y monto). El gasto de IA es un estimado: escaneos × costo por escaneo.</div>'+
+    '<div class="card scard"><div class="st">Por negocio</div><div class="tscroll"><table class="tbl"><thead><tr><th>Negocio</th><th>Este mes</th><th>Total cobrado</th><th>Escaneos IA</th><th>Gasto IA</th></tr></thead><tbody>'+
+      D.map(r=>'<tr><td><b>'+esc(r.nombre)+'</b></td><td class="mono">'+crc(r.cobrado_mes)+'</td><td class="mono">'+crc(r.cobrado_total)+'</td><td class="mono">'+num(r.escaneos_mes)+'</td><td class="mono">$'+(Number(r.escaneos_mes||0)*usd).toFixed(2)+'</td></tr>').join('')+'</tbody></table></div></div>'+
+    '<div class="card scard"><div class="st">Últimos movimientos</div>'+(P.length?P.map(e=>'<div class="hrow"><div><span class="hv">'+esc(e.nombre)+' · '+esc(APP_NAME[e.app]||e.app)+'</span><br>'+esc([KIND_TXT[e.kind]||e.kind,e.days?'+'+e.days+' días':'',e.amount_crc!=null?crc(e.amount_crc):'',e.note||''].filter(Boolean).join(' · '))+'</div><div class="hw">'+fmtDate(e.created_at)+'</div></div>').join(''):'<div class="muted">Todavía sin movimientos.</div>')+'</div>'+
+    '<div class="card scard"><div class="st">Costo de IA por escaneo (USD)</div><div class="row2"><input id="aiUsd" type="number" step="0.005" min="0" max="5" inputmode="decimal" value="'+usd+'"><button class="btn primary" id="aiSave">Guardar</button></div><div class="foot">Un escaneo de factura con la IA actual cuesta unos $0.01–0.03. Ajustalo con lo que veas en tu cuenta de Anthropic.</div></div>';
+  $('aiSave').onclick=async()=>{const v=parseFloat($('aiUsd').value);const r=await rpc('api_super_set_ai_costo',{p_usd:v});
+    if(r&&r.ok){toast('Guardado.');await loadStats();renderDinero();}else toast(ERR[r&&r.error]||'No se pudo.',true);};
+}
+function renderErrores(){
+  const S=STATS.sitios||[],E=STATS.errores||[],caidos=S.filter(s=>s.activo&&s.estado&&!s.estado.ok);
+  $('secStats').innerHTML=kpiHtml([['errores 24 h',num(STATS.kpis.errores_24h)],['sitios caídos',caidos.length?'<span class="bad">'+caidos.length+'</span>':'0'],['sitios vigilados',S.filter(s=>s.activo).length]])+
+    (caidos.length?'<div class="alert">⚠ No responde: '+caidos.map(s=>esc(s.nombre)).join(', ')+'.</div>':'')+
+    '<div class="card scard"><div class="st">Estado de cada sitio · se revisa cada 5 minutos</div>'+S.filter(s=>s.activo).map(s=>'<div class="lrow"><span class="la">'+esc(s.nombre)+' <span class="muted">'+(s.estado&&s.estado.at?'revisado '+esc(ago(s.estado.at)):'')+'</span></span><span class="lb">'+estadoTxt(s)+'</span></div>').join('')+
+    '<div class="foot">Si un sitio se cae o vuelve, te llega una notificación al celular (si configuraste ntfy en Negocios → Cobro, avisos y límites).</div></div>'+
+    '<div class="card scard"><div class="st">Errores en las páginas · 14 días</div>'+(E.length?E.map(e=>'<div class="erow"><div class="em mono">'+esc(e.msg)+'</div><div class="muted">'+esc((S.find(s=>s.slug===e.sitio)||{}).nombre||e.sitio)+' · '+esc(e.path||'/')+' · '+e.veces+(e.veces==1?' vez':' veces')+' · '+esc(ago(e.ultimo))+'</div></div>').join(''):'<div class="muted" style="padding:6px 0">Sin errores registrados.</div>')+'</div>';
 }
 
 /* ---------- ajustes de cobro y avisos ---------- */
